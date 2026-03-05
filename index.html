@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mertule Mariyam Hub - Prepared by Bereket Kenaw</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        :root { --primary: #1a237e; --gold: #d4af37; --secondary: #00695c; --danger: #b71c1c; --bg: #f8f9fa; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; user-select: text; }
+        .welcome-screen { background: var(--primary); height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--gold); text-align: center; }
+        .branding-text { font-size: 32px; font-weight: bold; border: 3px solid var(--gold); padding: 20px; border-radius: 15px; box-shadow: 0 0 20px rgba(212, 175, 55, 0.5); }
+        .header { background: var(--primary); color: white; padding: 15px; text-align: center; sticky; top: 0; z-index: 1000; }
+        .container { padding: 15px; max-width: 500px; margin: auto; }
+        .card { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        input, select, textarea { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #ddd; font-size: 16px; }
+        button { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .admin-msg { background: #fff3e0; border-left: 5px solid #ff9800; padding: 10px; margin-bottom: 15px; font-size: 14px; font-weight: bold; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .hidden { display: none; }
+        .opt { display: block; background: #f1f3f4; padding: 15px; margin: 8px 0; border-radius: 10px; border: 1px solid #ddd; cursor: pointer; }
+        .sel { background: #c5cae9; border-color: var(--primary); }
+    </style>
+</head>
+<body onload="initApp()">
+
+<div id="welcomePage" class="welcome-screen">
+    <div class="branding-text">በበረከት ቀናው የተዘጋጀ<br><span style="font-size: 18px; color: white;">Mertule Mariyam Hub v2.0</span></div>
+    <p style="color: white; margin-top: 20px;">በመጫን ላይ...</p>
+</div>
+
+<div id="mainUI" class="hidden">
+    <div class="header">
+        <h3 style="margin:0;">Mertule Mariyam Hub</h3>
+        <small id="userDisplay"></small>
+    </div>
+
+    <div class="container">
+        <div id="globalAnnounce" class="admin-msg hidden"></div>
+
+        <div id="regBox" class="card hidden">
+            <h3 style="text-align:center;">የአባላት ምዝገባ</h3>
+            <input type="text" id="rName" placeholder="ሙሉ ስም">
+            <input type="tel" id="rPhone" placeholder="ስልክ ቁጥር (09... ወይም 07...)" maxlength="10">
+            <select id="rRole" onchange="togglePINs()">
+                <option value="ተማሪ">ተማሪ</option>
+                <option value="መምህር">መምህር</option>
+                <option value="አስተዳዳሪ">አስተዳዳሪ</option>
+            </select>
+            <input type="password" id="rPin" class="hidden" placeholder="Security PIN">
+            <button onclick="registerUser()">ይመዝገቡ</button>
+        </div>
+
+        <div id="adminPanel" class="card hidden">
+            <h4>የአስተዳዳሪ መቆጣጠሪያ</h4>
+            <textarea id="adminNote" placeholder="ለሁሉም ተጠቃሚዎች የሚተላለፍ መልእክት..."></textarea>
+            <button onclick="postAnnouncement()" style="background:#ff9800;">መልእክት አስተላልፍ</button>
+            <button onclick="viewUsers()" style="background:var(--secondary); margin-top:5px;">የተጠቃሚዎች ዝርዝር</button>
+            <div id="userListArea" class="hidden" style="margin-top:10px; font-size:12px; border-top:1px solid #ddd;"></div>
+        </div>
+
+<div id="teacherPanel" class="card hidden">
+            <h4>መምህር - ጥያቄ መጫኛ</h4>
+            <select id="upGrade"><option value="9">9ኛ ክፍል</option><option value="10">10ኛ ክፍል</option><option value="11">11ኛ ክፍል</option><option value="12">12ኛ ክፍል</option></select>
+            <textarea id="smartPaste" placeholder="ከ PDF ኮፒ ያደረጉትን ጥያቄ እዚህ Paste ያድርጉ... (ፎርማት: ጥያቄ? A) B) C) D) Answer: A)"></textarea>
+            <button onclick="parseAndUpload()" style="background:var(--secondary);">ጥያቄውን ጫን</button>
+        </div>
+
+        <div id="gradeBox" class="card hidden">
+            <h3>ክፍልዎን ይምረጡ</h3>
+            <div class="grid">
+                <button onclick="selectGrade(9)">9ኛ ክፍል</button><button onclick="selectGrade(10)">10ኛ ክፍል</button>
+                <button onclick="selectGrade(11)">11ኛ ክፍል</button><button onclick="selectGrade(12)">12ኛ ክፍል</button>
+            </div>
+        </div>
+
+        <div id="streamBox" class="card hidden">
+            <h3>ዘርፍ ይምረጡ</h3>
+            <button onclick="selectStream('Natural')">Natural Science</button>
+            <button onclick="selectStream('Social')" style="background:var(--secondary);">Social Science</button>
+        </div>
+
+        <div id="dashboard" class="hidden">
+            <div class="card" style="background:var(--primary); color:white;">
+                <button onclick="startExam()" style="background:var(--danger); border:2px solid white;">📝 ብሔራዊ ፈተና መለማመጃ</button>
+            </div>
+            <div id="subList" class="grid"></div>
+            <button onclick="logout()" style="background:#777; margin-top:20px;">Logout</button>
+        </div>
+    </div>
+</div>
+
+<div id="examPage" class="hidden" style="position:fixed; top:0; left:0; width:100%; height:100%; background:white; z-index:2000; padding:20px; overflow-y:auto;">
+    <div id="timer" style="text-align:center; font-size:24px; color:red; font-weight:bold;">60:00</div>
+    <div class="card"><h3 id="qText"></h3><div id="optArea"></div></div>
+    <button onclick="nextQ()" id="nextBtn" style="background:var(--secondary); height:60px;">ቀጣይ (Next)</button>
+</div>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://mertule-mariyam-default-rtdb.firebaseio.com" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let user, qList=[], qIdx=0, score=0, picked=null, timerInt, wrongOnes=[];
+
+    function initApp() {
+        setTimeout(() => {
+            document.getElementById('welcomePage').classList.add('hidden');
+            document.getElementById('mainUI').classList.remove('hidden');
+            checkLogin();
+        }, 3000);
+    }
+
+    function checkLogin() {
+        const saved = localStorage.getItem('mm_user');
+        if (saved) {
+            user = JSON.parse(saved);
+            document.getElementById('userDisplay').innerText = ${user.name} (${user.role});
+            if (user.role === 'ተማሪ' && !user.grade) showSection('gradeBox'); 
+            else loadDashboard();
+        } else { showSection('regBox'); }
+        listenAnnounce();
+    }
+
+    function togglePINs() { 
+        const role = document.getElementById('rRole').value;
+        document.getElementById('rPin').className = (role === 'ተማሪ' ? 'hidden' : '');
+    }
+
+    function registerUser() {
+        const name = document.getElementById('rName').value, phone = document.getElementById('rPhone').value, role = document.getElementById('rRole').value, pin = document.getElementById('rPin').value;
+        if (!/^(09|07)\d{8}$/.test(phone)) return alert("ትክክለኛ የቴሌ ስልክ ያስገቡ!");
+        if (role === 'መምህር' && pin !== '1221') return alert("PIN ስህተት!");
+        if (role === 'አስተዳዳሪ' && pin !== '2127') return alert("PIN ስህተት!");
+
+        user = { name, phone, role };
+        db.ref('users').push(user);
+        localStorage.setItem('mm_user', JSON.stringify(user));
+        location.reload();
+    }
+
+    function selectGrade(g) { user.grade = g; if(g >= 11) showSection('streamBox'); else loadDashboard(); }
+    function selectStream(s) { user.stream = s; loadDashboard(); }
+
+function loadDashboard() {
+        localStorage.setItem('mm_user', JSON.stringify(user));
+        showSection('dashboard');
+        if(user.role === 'መምህር') document.getElementById('teacherPanel').classList.remove('hidden');
+        if(user.role === 'አስተዳዳሪ') document.getElementById('adminPanel').classList.remove('hidden');
+
+        const list = document.getElementById('subList');
+        let subs = ['English', 'Maths', 'Amharic', 'Biology', 'Physics', 'Chemistry', 'Citizenship', 'IT'];
+        if(user.grade >= 11) {
+            if(user.stream === 'Natural') subs.push('Agriculture', 'Economics');
+            else subs.push('Geography', 'History', 'Business', 'Economics');
+        } else { subs.push('General Science', 'Social Studies'); }
+        list.innerHTML = "";
+        subs.forEach(s => { list.innerHTML += <div class="card" style="text-align:center; cursor:pointer; font-weight:bold;" onclick="alert('ይዘቱ በመምህራን እየተጫነ ነው...')">${s}</div>; });
+    }
+
+    // መምህር - Smart Parser
+    function parseAndUpload() {
+        const raw = document.getElementById('smartPaste').value;
+        if(!raw) return;
+        // Simple logic to parse question and answer
+        const parts = raw.split("Answer:");
+        const questionData = { q: parts[0], ans: parts[1]?.trim() || "A", grade: user.grade };
+        db.ref('exams').push(questionData);
+        alert("ጥያቄው ተሳክቶ ተጭኗል!");
+        document.getElementById('smartPaste').value = "";
+    }
+
+    // አስተዳዳሪ - Announcement & Users
+    function postAnnouncement() {
+        const msg = document.getElementById('adminNote').value;
+        db.ref('announcement').set({ msg, sender: user.name });
+    }
+
+    function listenAnnounce() {
+        db.ref('announcement').on('value', snap => {
+            if(snap.val()) {
+                const el = document.getElementById('globalAnnounce');
+                el.innerText = 📢 መልእክት ከአስተዳዳሪው፡ ${snap.val().msg};
+                el.classList.remove('hidden');
+            }
+        });
+    }
+
+    function viewUsers() {
+        const area = document.getElementById('userListArea');
+        area.classList.toggle('hidden');
+        db.ref('users').once('value', snap => {
+            area.innerHTML = "<strong>የተማሪዎች ዝርዝር፡</strong><br>";
+            snap.forEach(u => { area.innerHTML += ${u.val().name} - ${u.val().phone} (${u.val().role})<br>; });
+        });
+    }
+
+    function startExam() {
+        qList = [
+            {q: "በአዲሱ ካሪኩለም መሰረት ግብርና (Agriculture) ለየትኛው ዘርፍ ይሰጣል?", opts: ["A. ለናቹራል ብቻ", "B. ለሶሻል ብቻ", "C. ለሁለቱም", "D. አይሰጥም"], ans: "A"},
+            {q: "የ 2015 ብሔራዊ ፈተና ውጤት በምን ተለቀቀ?", opts: ["A. ፖስታ", "B. ዌብሳይት", "C. ሬድዮ", "D. በስልክ ብቻ"], ans: "B"}
+        ];
+        qIdx=0; score=0; 
+        document.getElementById('mainUI').classList.add('hidden');
+        document.getElementById('examPage').classList.remove('hidden');
+        startTimer(3600); renderQ();
+    }
+
+    function renderQ() {
+        const q = qList[qIdx]; document.getElementById('qText').innerText = q.q;
+        const area = document.getElementById('optArea'); area.innerHTML = ""; picked = null;
+        q.opts.forEach(o => {
+            const d = document.createElement('div'); d.className = 'opt'; d.innerText = o;
+            d.onclick = () => { document.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel')); d.classList.add('sel'); picked = o.substring(0,1); };
+            area.appendChild(d);
+        });
+    }
+
+    function nextQ() {
+        if(!picked) return alert("መልስ ይምረጡ!");
+        if(picked === qList[qIdx].ans) score++;
+        if(qIdx < qList.length - 1) { qIdx++; renderQ(); } 
+        else { alert(ፈተና አብቅቷል! ውጤት፡ ${(score/qList.length)*100}%); location.reload(); }
+    }
+
+    function startTimer(s) { timerInt = setInterval(() => { let m=Math.floor(s/60), sec=s%60; document.getElementById('timer').innerText=${m}:${sec<10?'0'+sec:sec}; if(--s<0) { clearInterval(timerInt); nextQ(); } }, 1000); }
+
+function showSection(id) { ['regBox','gradeBox','streamBox','dashboard'].forEach(s => document.getElementById(s).classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); }
+    function logout() { localStorage.clear(); location.reload(); }
+</script>
+<div style="text-align:center; padding:10px; font-size:10px; color:#888;">በበረከት ቀናው የተዘጋጀ - Mertule Mariyam Hub</div>
+</body>
+</html>
